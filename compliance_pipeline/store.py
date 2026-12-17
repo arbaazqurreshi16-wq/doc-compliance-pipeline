@@ -16,9 +16,10 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import sqlite3
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from enum import StrEnum
 from pathlib import Path
 from typing import Iterator
@@ -28,6 +29,12 @@ from pydantic import BaseModel, ConfigDict
 from compliance_pipeline.schemas import AuditDecision, AuditReport, CaseBundle, RuleResult
 
 DEFAULT_DB_PATH = "compliance_audit.db"
+DB_ENV_VARS = ("COMPLIANCE_DB_PATH", "COMPLIANCE_DB")  # first set wins; COMPLIANCE_DB is a legacy alias
+
+
+def default_db_path() -> str:
+    """DB path from the environment, else ``compliance_audit.db`` in the working directory."""
+    return next((os.environ[v] for v in DB_ENV_VARS if os.environ.get(v)), DEFAULT_DB_PATH)
 
 
 class ReviewStatus(StrEnum):
@@ -114,8 +121,14 @@ CREATE INDEX IF NOT EXISTS ix_events_case ON review_events(case_id);
 """
 
 
-def _now() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="microseconds")
+def _now(after: str | None = None) -> str:
+    """UTC timestamp, strictly later than ``after`` (coarse clocks, e.g. on Windows, can repeat)."""
+    now = datetime.now(timezone.utc)
+    if after is not None:
+        prev = datetime.fromisoformat(after)
+        if now <= prev:
+            now = prev + timedelta(microseconds=1)
+    return now.isoformat(timespec="microseconds")
 
 
 def _dumps(obj) -> str:
@@ -129,8 +142,8 @@ def initial_review_status(decision: AuditDecision) -> ReviewStatus:
 class ComplianceStore:
     """Thin repository over sqlite3. Use ``":memory:"`` or a tmp path in tests."""
 
-    def __init__(self, path: str | Path = DEFAULT_DB_PATH):
-        self.path = str(path)
+    def __init__(self, path: str | Path | None = None):
+        self.path = str(path or default_db_path())
         if self.path != ":memory:":
             Path(self.path).parent.mkdir(parents=True, exist_ok=True)
         self._conn = sqlite3.connect(self.path)
@@ -171,7 +184,8 @@ class ComplianceStore:
         ).hexdigest()
         now = _now()
         with self._tx() as c:
-            row = c.execute("SELECT content_hash, review_status FROM cases WHERE case_id = ?", (report.case_id,)).fetchone()
+            row = c.execute("SELECT content_hash, review_status, updated_at FROM cases WHERE case_id = ?",
+                            (report.case_id,)).fetchone()
             if row is None:
                 status = initial_review_status(report.decision)
                 c.execute(
@@ -187,6 +201,7 @@ class ComplianceStore:
             else:
                 old = ReviewStatus(row["review_status"])
                 status = initial_review_status(report.decision)
+                now = _now(after=row["updated_at"])
                 c.execute(
                     "UPDATE cases SET profile=?, decision=?, extracted_json=?, rules_json=?, reasons_json=?,"
                     " review_status=?, reviewer_note=NULL, content_hash=?, updated_at=? WHERE case_id=?",
@@ -205,13 +220,13 @@ class ComplianceStore:
         if not note:
             raise ReviewValidationError("a reviewer note is required for the audit trail")
         with self._tx() as c:
-            row = c.execute("SELECT review_status FROM cases WHERE case_id = ?", (case_id,)).fetchone()
+            row = c.execute("SELECT review_status, updated_at FROM cases WHERE case_id = ?", (case_id,)).fetchone()
             if row is None:
                 raise CaseNotFound(case_id)
             old = ReviewStatus(row["review_status"])
             if new not in TRANSITIONS[old]:
                 raise InvalidReviewTransition(f"{case_id}: cannot move from {old.value} to {new.value}")
-            now = _now()
+            now = _now(after=row["updated_at"])
             c.execute("UPDATE cases SET review_status=?, reviewer_note=?, updated_at=? WHERE case_id=?",
                       (new.value, note, now, case_id))
             self._log(c, case_id, old, new, note, reviewer, now)

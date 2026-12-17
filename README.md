@@ -109,7 +109,7 @@ Requires [uv](https://docs.astral.sh/uv/). Python 3.11+ is installed by uv if ne
 
 ```powershell
 uv sync
-uv run pytest                                   # 175 tests
+uv run pytest                                   # 197 tests
 
 # Benchmark all fixtures, write eval_report.md (non-zero exit below the gate)
 uv run compliance-pipeline eval --min-accuracy 1.0
@@ -149,7 +149,7 @@ uv run compliance-pipeline serve --port 8020 --db compliance_audit.db
 `case_dir` may only point inside the allowed case roots (default: the bundled fixtures;
 set `COMPLIANCE_CASE_ROOTS`, `os.pathsep`-separated, to add your intake folders). Paths
 outside them get `403`. The DB path comes from `--db` / `create_app(db_path=)` /
-`COMPLIANCE_DB` (default `compliance_audit.db`).
+`COMPLIANCE_DB_PATH` (default `compliance_audit.db`).
 
 ### Review rules
 
@@ -167,13 +167,61 @@ REJECTED cases caught), **false approvals** (non-APPROVED cases auto-approved; t
 costly error), the **escalation rate** (share routed to NEEDS_REVIEW) and the
 **human-touch rate** (share needing any human look).
 
+## CI & Docker
+
+### Continuous integration
+
+`.github/workflows/ci.yml` runs on every push and pull request to `main`:
+
+1. **Matrix:** `ubuntu-latest` and `windows-latest` × Python 3.11 and 3.13, all with `PYTHONUTF8=1`.
+   The Windows legs are there for the cp1252 console and CRLF problems this project guards against.
+2. `uv sync --dev --locked` installs the exact versions from `uv.lock`.
+3. `uv run pytest` runs the full suite.
+4. **Eval gate:** `uv run python -m compliance_pipeline.cli eval --min-accuracy 1.0` re-scores every
+   labelled fixture and exits non-zero if any decision regresses. The resulting `eval_report.md`
+   is posted to the job summary and uploaded as an artifact.
+5. **Docker job** (after tests pass): builds the image, starts it, and checks `/health`, a real
+   `/cases/evaluate` call and that the container is not running as root.
+
+Run the same gate locally:
+
+```powershell
+uv run pytest
+uv run python -m compliance_pipeline.cli eval --min-accuracy 1.0
+```
+
+### Container
+
+`python:3.11-slim` + `uv` (locked, no dev dependencies), runs as the non-root `app` user
+(uid 10001), serves on port 8020, keeps the audit DB at `/data/compliance_audit.db` on a volume,
+and has a `HEALTHCHECK` on `/health`.
+
+```bash
+docker build -t doc-compliance-pipeline .
+docker run --rm -p 8020:8020 -v dcp-data:/data doc-compliance-pipeline
+# open http://127.0.0.1:8020/docs
+
+# with your own intake folder and settings (see .env.example)
+docker run --rm -p 8020:8020 -v dcp-data:/data \
+  -v /srv/intake:/intake:ro -e COMPLIANCE_CASE_ROOTS=/intake \
+  --env-file .env doc-compliance-pipeline
+```
+
+### Configuration
+
+All settings are optional environment variables, documented in [`.env.example`](.env.example):
+`COMPLIANCE_DB_PATH` (audit DB; `COMPLIANCE_DB` still works as an alias), `COMPLIANCE_CASE_ROOTS`
+(the `/cases/evaluate` allowlist) and placeholder keys for a future LLM extractor adapter. With
+nothing set, everything runs offline.
+
 ## Windows / encoding
 
 All file I/O passes an explicit `encoding="utf-8"` (reads accept a BOM); a test
 scans the package to enforce it. Every CLI entrypoint calls `configure_utf8_stdio()`
 before printing, and tests run the CLI under a `cp1252` console to prove non-ASCII
 names (`José Müller`, `Café Lumière`) print safely. `.vscode/settings.json` opens
-terminals in the workspace folder with PowerShell `-NoLogo` and `PYTHONUTF8=1`.
+terminals in the workspace folder with PowerShell `-NoLogo` and `PYTHONUTF8=1`, and
+`.gitattributes` keeps every file LF so fixture hashes match across operating systems.
 
 ## Plugging in an LLM
 
@@ -198,5 +246,8 @@ compliance_pipeline/
   cli.py            extract · evaluate · cases · review · eval · serve
   profiles/         relocation_audit.json, clinic_vendor_intake.json
   fixtures/         <profile>/{clean_a, clean_b, expired_missing, cross_doc_mismatch}/
-tests/              test_step1_*, test_step2_*, test_step3_* (175 tests)
+tests/              test_step1_* … test_step4_* (197 tests)
+.github/workflows/  ci.yml (tests + eval gate on Linux/Windows, Docker smoke test)
+Dockerfile          python:3.11-slim + uv, non-root, port 8020
+.env.example        optional configuration (offline by default)
 ```

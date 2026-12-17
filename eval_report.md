@@ -1,6 +1,6 @@
 # Evaluation report
 
-- Generated: 2026-12-17 14:44 UTC · pipeline v0.1.0 · offline extractor
+- Generated: 2026-12-17 15:04 UTC · pipeline v0.1.0 · offline extractor
 - Cases: **8** across 2 profiles · result: **PASS**
 
 ## Summary

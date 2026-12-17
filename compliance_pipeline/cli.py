@@ -19,6 +19,9 @@ from compliance_pipeline.io_utils import configure_utf8_stdio, write_text
 from compliance_pipeline.profiles import available_profiles
 
 
+DB_HELP = "SQLite audit DB (default: $COMPLIANCE_DB_PATH, else compliance_audit.db)"
+
+
 def main(argv: list[str] | None = None) -> int:
     configure_utf8_stdio()  # must run before anything is printed (Windows cp1252 safety)
     parser = argparse.ArgumentParser(prog="compliance-pipeline")
@@ -31,10 +34,10 @@ def main(argv: list[str] | None = None) -> int:
     ev = sub.add_parser("evaluate", help="run extraction + rules and print the AuditReport as JSON")
     ev.add_argument("case_dir", type=Path)
     ev.add_argument("--extractor", default="offline")
-    ev.add_argument("--db", type=Path, help="also save to this SQLite audit database")
+    ev.add_argument("--db", type=Path, help="also save to this SQLite audit database (default: don't save)")
     ev.add_argument("-o", "--output", type=Path, help="write report JSON to this file (UTF-8)")
     ls = sub.add_parser("cases", help="list stored cases")
-    ls.add_argument("--db", type=Path, default=Path("compliance_audit.db"))
+    ls.add_argument("--db", type=Path, help=DB_HELP)
     ls.add_argument("--decision")
     ls.add_argument("--review-status")
     rv = sub.add_parser("review", help="record a human review decision")
@@ -42,7 +45,7 @@ def main(argv: list[str] | None = None) -> int:
     rv.add_argument("status", choices=["HUMAN_APPROVED", "HUMAN_REJECTED"])
     rv.add_argument("note")
     rv.add_argument("--reviewer", default="human")
-    rv.add_argument("--db", type=Path, default=Path("compliance_audit.db"))
+    rv.add_argument("--db", type=Path, help=DB_HELP)
     evp = sub.add_parser("eval", help="benchmark all labelled fixture cases and write a Markdown report")
     evp.add_argument("--fixtures", type=Path, help="root folder of case folders (default: bundled fixtures)")
     evp.add_argument("-o", "--output", type=Path, default=Path("eval_report.md"))
@@ -51,7 +54,7 @@ def main(argv: list[str] | None = None) -> int:
     sv = sub.add_parser("serve", help="run the FastAPI service")
     sv.add_argument("--host", default="127.0.0.1")
     sv.add_argument("--port", type=int, default=8020)
-    sv.add_argument("--db", type=Path, default=Path("compliance_audit.db"))
+    sv.add_argument("--db", type=Path, help=DB_HELP)
     args = parser.parse_args(argv)
 
     if args.cmd == "profiles":

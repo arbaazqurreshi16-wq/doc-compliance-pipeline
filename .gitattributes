@@ -1,0 +1,3 @@
+# Normalize to LF everywhere so fixture hashes and outputs are identical on Windows and Linux.
+* text=auto eol=lf
+*.db binary

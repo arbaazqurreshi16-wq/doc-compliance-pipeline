@@ -6,7 +6,7 @@ No ``from __future__ import annotations`` here: FastAPI must see the real
     uv run compliance-pipeline serve --port 8020 --db compliance_audit.db
 
 Configuration (arguments to ``create_app`` win over environment variables):
-  COMPLIANCE_DB          SQLite path (default ``compliance_audit.db``)
+  COMPLIANCE_DB_PATH     SQLite path (default ``compliance_audit.db``; ``COMPLIANCE_DB`` is a legacy alias)
   COMPLIANCE_CASE_ROOTS  os.pathsep-separated folders that ``case_dir`` may point into
                          (default: the bundled fixtures folder). Paths outside are refused.
 """
@@ -31,13 +31,13 @@ from compliance_pipeline.pipeline import run_case
 from compliance_pipeline.profiles import available_profiles
 from compliance_pipeline.schemas import AuditDecision, AuditReport, CaseBundle, RuleResult
 from compliance_pipeline.store import (
-    DEFAULT_DB_PATH,
     CaseNotFound,
     ComplianceStore,
     InvalidReviewTransition,
     ReviewEvent,
     ReviewStatus,
     ReviewValidationError,
+    default_db_path,
 )
 
 _SAFE_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._ -]{0,120}$")
@@ -127,7 +127,7 @@ class Health(BaseModel):
 
 
 def create_app(db_path: str | Path | None = None, case_roots: list[str | Path] | None = None) -> FastAPI:
-    db = str(db_path or os.environ.get("COMPLIANCE_DB") or DEFAULT_DB_PATH)
+    db = str(db_path or default_db_path())
     if case_roots is None:
         env_roots = os.environ.get("COMPLIANCE_CASE_ROOTS")
         case_roots = env_roots.split(os.pathsep) if env_roots else [FIXTURES_DIR]

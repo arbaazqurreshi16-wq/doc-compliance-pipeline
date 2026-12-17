@@ -56,11 +56,21 @@ def test_health_on_fresh_db(client, db_path):
     assert db_path.is_file()
 
 
-def test_db_path_from_environment(tmp_path, monkeypatch):
+@pytest.mark.parametrize("var", ["COMPLIANCE_DB_PATH", "COMPLIANCE_DB"])
+def test_db_path_from_environment(tmp_path, monkeypatch, var):
+    monkeypatch.delenv("COMPLIANCE_DB_PATH", raising=False)
+    monkeypatch.delenv("COMPLIANCE_DB", raising=False)
     env_db = tmp_path / "from_env.db"
-    monkeypatch.setenv("COMPLIANCE_DB", str(env_db))
+    monkeypatch.setenv(var, str(env_db))
     with TestClient(create_app()) as c:
         assert c.get("/health").json()["db_path"] == str(env_db)
+
+
+def test_compliance_db_path_wins_over_legacy_alias(tmp_path, monkeypatch):
+    monkeypatch.setenv("COMPLIANCE_DB_PATH", str(tmp_path / "new.db"))
+    monkeypatch.setenv("COMPLIANCE_DB", str(tmp_path / "old.db"))
+    with TestClient(create_app()) as c:
+        assert c.get("/health").json()["db_path"] == str(tmp_path / "new.db")
 
 
 # ------------------------------------------------------------------ /cases/evaluate

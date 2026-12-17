@@ -520,7 +520,11 @@ def test_store_persists_across_connections_and_keeps_unicode(tmp_path):
     with ComplianceStore(db) as s:
         c = s.get_case("CVI-002")
         assert c.extracted.documents_of_type("w9")[0].get("legal_name").value == "Café Lumière Diagnostics Inc."
-    raw = sqlite3.connect(db).execute("SELECT extracted_json FROM cases").fetchone()[0]
+    conn = sqlite3.connect(db)
+    try:
+        raw = conn.execute("SELECT extracted_json FROM cases").fetchone()[0]
+    finally:
+        conn.close()  # Windows cannot delete tmp files with open handles
     assert "Café Lumière" in raw  # stored as real UTF-8 text, not \\u escapes
 
 
