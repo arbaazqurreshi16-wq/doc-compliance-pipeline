@@ -1,0 +1,8 @@
+REPUBLIC OF EXAMPLE - PASSPORT (scan transcription)
+Document Type: Passport
+Full Name: José Müller
+Passport No: X1234567
+Nationality: German
+Date of Birth: 1990-04-12
+Date of Expiry: 2031-08-20
+P<EXAMPLEMULLER<<JOSE<<<<<<<<<<<<<<<<<<<<<<<<<

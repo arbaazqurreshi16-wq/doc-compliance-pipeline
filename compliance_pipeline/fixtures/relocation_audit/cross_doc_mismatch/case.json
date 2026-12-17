@@ -1,0 +1,25 @@
+{
+  "case_id": "REL-004",
+  "profile_id": "relocation_audit",
+  "as_of": "2027-01-15",
+  "description": "Lease starts 3+ months after the job start; claimant name differs from offer letter.",
+  "expected_decision": "NEEDS_REVIEW",
+  "documents": [
+    {
+      "file": "passport.txt",
+      "doc_type": "passport"
+    },
+    {
+      "file": "offer_letter.txt",
+      "doc_type": "offer_letter"
+    },
+    {
+      "file": "lease_agreement.txt",
+      "doc_type": "lease_agreement"
+    },
+    {
+      "file": "expense_claim.json",
+      "doc_type": "expense_claim"
+    }
+  ]
+}

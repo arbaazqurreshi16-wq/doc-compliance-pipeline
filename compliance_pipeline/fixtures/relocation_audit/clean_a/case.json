@@ -1,0 +1,25 @@
+{
+  "case_id": "REL-001",
+  "profile_id": "relocation_audit",
+  "as_of": "2027-01-15",
+  "description": "Clean relocation, ISO dates, non-ASCII name.",
+  "expected_decision": "APPROVED",
+  "documents": [
+    {
+      "file": "passport.txt",
+      "doc_type": "passport"
+    },
+    {
+      "file": "offer_letter.txt",
+      "doc_type": "offer_letter"
+    },
+    {
+      "file": "lease_agreement.txt",
+      "doc_type": "lease_agreement"
+    },
+    {
+      "file": "expense_claim.json",
+      "doc_type": "expense_claim"
+    }
+  ]
+}

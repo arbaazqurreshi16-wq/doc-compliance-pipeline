@@ -1,0 +1,29 @@
+{
+  "case_id": "CVI-004",
+  "profile_id": "clinic_vendor_intake",
+  "as_of": "2027-01-15",
+  "description": "Named insured differs from W-9 legal name; email states different coverage than the certificate.",
+  "expected_decision": "NEEDS_REVIEW",
+  "documents": [
+    {
+      "file": "business_license.txt",
+      "doc_type": "business_license"
+    },
+    {
+      "file": "insurance_certificate.txt",
+      "doc_type": "insurance_certificate"
+    },
+    {
+      "file": "w9.json",
+      "doc_type": "w9"
+    },
+    {
+      "file": "hipaa_baa.txt",
+      "doc_type": "hipaa_baa"
+    },
+    {
+      "file": "intake_email.eml",
+      "doc_type": "intake_email"
+    }
+  ]
+}

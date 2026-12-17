@@ -1,0 +1,21 @@
+{
+  "case_id": "CVI-003",
+  "profile_id": "clinic_vendor_intake",
+  "as_of": "2027-01-15",
+  "description": "Insurance certificate already expired and the HIPAA BAA is missing.",
+  "expected_decision": "REJECTED",
+  "documents": [
+    {
+      "file": "business_license.txt",
+      "doc_type": "business_license"
+    },
+    {
+      "file": "insurance_certificate.txt",
+      "doc_type": "insurance_certificate"
+    },
+    {
+      "file": "w9.json",
+      "doc_type": "w9"
+    }
+  ]
+}

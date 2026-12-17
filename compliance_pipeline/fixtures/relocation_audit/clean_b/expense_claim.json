@@ -1,0 +1,8 @@
+{
+  "document_type": "expense_claim",
+  "fields": {
+    "claimant": "Priya Raman",
+    "amount_claimed": 9200,
+    "relocation_date": "2027-03-30"
+  }
+}

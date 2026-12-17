@@ -1,0 +1,21 @@
+{
+  "case_id": "REL-003",
+  "profile_id": "relocation_audit",
+  "as_of": "2027-01-15",
+  "description": "Passport expires in <180 days and the lease agreement is missing.",
+  "expected_decision": "REJECTED",
+  "documents": [
+    {
+      "file": "passport.txt",
+      "doc_type": "passport"
+    },
+    {
+      "file": "offer_letter.txt",
+      "doc_type": "offer_letter"
+    },
+    {
+      "file": "expense_claim.json",
+      "doc_type": "expense_claim"
+    }
+  ]
+}

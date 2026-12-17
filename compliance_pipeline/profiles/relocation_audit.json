@@ -1,0 +1,118 @@
+{
+  "profile_id": "relocation_audit",
+  "name": "Employee Relocation Audit",
+  "version": "1.0.0",
+  "description": "Validates an employee relocation package: identity, offer, housing and expense claim must agree.",
+  "min_field_confidence": 0.85,
+  "required_documents": [
+    {
+      "doc_type": "passport",
+      "description": "Government-issued passport of the relocating employee.",
+      "mandatory": true,
+      "aliases": ["passport", "travel document"],
+      "fields": [
+        {"name": "full_name", "type": "string", "aliases": ["name", "full name", "surname given names", "holder name"]},
+        {"name": "passport_number", "type": "string", "aliases": ["passport no", "passport number", "document no"]},
+        {"name": "nationality", "type": "string", "aliases": ["nationality", "citizenship"]},
+        {"name": "date_of_birth", "type": "date", "aliases": ["date of birth", "dob", "birth date"]},
+        {"name": "expiry_date", "type": "date", "aliases": ["date of expiry", "expiry date", "expires", "valid until"]}
+      ],
+      "required_fields": ["full_name", "passport_number", "expiry_date"]
+    },
+    {
+      "doc_type": "offer_letter",
+      "description": "Signed employment offer stating start date and destination.",
+      "mandatory": true,
+      "aliases": ["offer letter", "employment offer", "offer"],
+      "fields": [
+        {"name": "employee_name", "type": "string", "aliases": ["employee", "employee name", "candidate"]},
+        {"name": "employer", "type": "string", "aliases": ["employer", "company"]},
+        {"name": "start_date", "type": "date", "aliases": ["start date", "commencement date", "first day"]},
+        {"name": "destination_city", "type": "string", "aliases": ["destination city", "work location", "location"]},
+        {"name": "relocation_allowance", "type": "money", "aliases": ["relocation allowance", "relocation budget"]}
+      ],
+      "required_fields": ["employee_name", "start_date", "relocation_allowance"]
+    },
+    {
+      "doc_type": "lease_agreement",
+      "description": "Residential lease at the destination.",
+      "mandatory": true,
+      "aliases": ["lease", "tenancy agreement", "rental agreement"],
+      "fields": [
+        {"name": "tenant_name", "type": "string", "aliases": ["tenant", "tenant name", "lessee"]},
+        {"name": "property_address", "type": "string", "aliases": ["property address", "premises", "address"]},
+        {"name": "lease_start", "type": "date", "aliases": ["lease start", "commencement", "term begins", "move in date"]},
+        {"name": "monthly_rent", "type": "money", "aliases": ["monthly rent", "rent"]}
+      ],
+      "required_fields": ["tenant_name", "lease_start"]
+    },
+    {
+      "doc_type": "expense_claim",
+      "description": "Relocation expense reimbursement claim (structured JSON export from the expense tool).",
+      "mandatory": true,
+      "aliases": ["expense claim", "reimbursement", "expenses"],
+      "fields": [
+        {"name": "employee_name", "type": "string", "aliases": ["employee", "claimant"]},
+        {"name": "total_claimed", "type": "money", "aliases": ["total", "amount claimed", "total claimed"]},
+        {"name": "move_date", "type": "date", "aliases": ["move date", "relocation date"]}
+      ],
+      "required_fields": ["employee_name", "total_claimed", "move_date"]
+    }
+  ],
+  "expiry_rules": [
+    {
+      "rule_id": "REL-EXP-001",
+      "doc_type": "passport",
+      "field": "expiry_date",
+      "min_days_valid": 180,
+      "warn_within_days": 365,
+      "severity": "HARD"
+    }
+  ],
+  "cross_document_rules": [
+    {
+      "rule_id": "REL-X-001",
+      "description": "Passport holder must be the employee named on the offer letter.",
+      "left": {"doc_type": "passport", "field": "full_name"},
+      "right": {"doc_type": "offer_letter", "field": "employee_name"},
+      "comparator": "equals_normalized",
+      "severity": "WARNING"
+    },
+    {
+      "rule_id": "REL-X-002",
+      "description": "Expense claimant must be the employee named on the offer letter.",
+      "left": {"doc_type": "expense_claim", "field": "employee_name"},
+      "right": {"doc_type": "offer_letter", "field": "employee_name"},
+      "comparator": "equals_normalized",
+      "severity": "WARNING"
+    },
+    {
+      "rule_id": "REL-X-003",
+      "description": "Lease must start within 30 days of the employment start date.",
+      "left": {"doc_type": "lease_agreement", "field": "lease_start"},
+      "right": {"doc_type": "offer_letter", "field": "start_date"},
+      "comparator": "date_within_days",
+      "tolerance": 30,
+      "severity": "WARNING"
+    },
+    {
+      "rule_id": "REL-X-004",
+      "description": "Claimed move date must be within 14 days of the lease start.",
+      "left": {"doc_type": "expense_claim", "field": "move_date"},
+      "right": {"doc_type": "lease_agreement", "field": "lease_start"},
+      "comparator": "date_within_days",
+      "tolerance": 14,
+      "severity": "WARNING"
+    }
+  ],
+  "threshold_rules": [
+    {
+      "rule_id": "REL-T-001",
+      "description": "Claimed relocation expenses may not exceed the hard policy cap.",
+      "target": {"doc_type": "expense_claim", "field": "total_claimed"},
+      "op": "<=",
+      "value": 25000,
+      "severity": "HARD"
+    }
+  ]
+}

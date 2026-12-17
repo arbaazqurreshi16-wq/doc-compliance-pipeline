@@ -1,0 +1,5 @@
+LEASE
+Tenant Name: Mei Lin Chen
+Address: 455 King St W, Unit 1208, Toronto ON
+Lease Start: 2027-05-15
+Monthly Rent: CAD 2,900

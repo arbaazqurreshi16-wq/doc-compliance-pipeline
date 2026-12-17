@@ -1,0 +1,18 @@
+{
+  "document_type": "expense_claim",
+  "claim_id": "EXP-88231",
+  "employee": "José Müller",
+  "total_claimed": "11,840.50",
+  "currency": "EUR",
+  "move_date": "2027-02-20",
+  "line_items": [
+    {
+      "desc": "Movers",
+      "amount": 9200
+    },
+    {
+      "desc": "Flights",
+      "amount": 2640.5
+    }
+  ]
+}

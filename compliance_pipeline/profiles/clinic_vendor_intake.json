@@ -1,0 +1,134 @@
+{
+  "profile_id": "clinic_vendor_intake",
+  "name": "Clinic Vendor Intake",
+  "version": "1.0.0",
+  "description": "Onboards a medical supply / service vendor for a clinic: licensing, insurance, tax and HIPAA paperwork.",
+  "min_field_confidence": 0.85,
+  "required_documents": [
+    {
+      "doc_type": "business_license",
+      "description": "State business license of the vendor.",
+      "mandatory": true,
+      "aliases": ["business license", "license"],
+      "fields": [
+        {"name": "vendor_name", "type": "string", "aliases": ["licensee", "business name", "legal name", "vendor name"]},
+        {"name": "license_number", "type": "string", "aliases": ["license no", "license number", "license #"]},
+        {"name": "issuing_state", "type": "string", "aliases": ["issuing state", "state", "jurisdiction"]},
+        {"name": "expiry_date", "type": "date", "aliases": ["expiration date", "expiry date", "expires", "valid through"]}
+      ],
+      "required_fields": ["vendor_name", "license_number", "expiry_date"]
+    },
+    {
+      "doc_type": "insurance_certificate",
+      "description": "Certificate of general/professional liability insurance.",
+      "mandatory": true,
+      "aliases": ["certificate of insurance", "coi", "insurance"],
+      "fields": [
+        {"name": "insured_name", "type": "string", "aliases": ["insured", "named insured", "insured name"]},
+        {"name": "policy_number", "type": "string", "aliases": ["policy number", "policy no", "policy #"]},
+        {"name": "coverage_amount", "type": "money", "aliases": ["each occurrence", "coverage amount", "limit", "coverage limit"]},
+        {"name": "expiry_date", "type": "date", "aliases": ["policy expiration", "expiration date", "policy exp", "expires"]}
+      ],
+      "required_fields": ["insured_name", "policy_number", "coverage_amount", "expiry_date"]
+    },
+    {
+      "doc_type": "w9",
+      "description": "IRS Form W-9 (structured JSON export from the vendor portal).",
+      "mandatory": true,
+      "aliases": ["w-9", "w9", "taxpayer identification"],
+      "fields": [
+        {"name": "legal_name", "type": "string", "aliases": ["name", "legal name", "business name"]},
+        {"name": "tin", "type": "string", "aliases": ["ein", "tin", "taxpayer identification number"]},
+        {"name": "entity_type", "type": "string", "aliases": ["entity type", "federal tax classification"]}
+      ],
+      "required_fields": ["legal_name", "tin"]
+    },
+    {
+      "doc_type": "hipaa_baa",
+      "description": "Signed HIPAA Business Associate Agreement.",
+      "mandatory": true,
+      "aliases": ["business associate agreement", "baa", "hipaa"],
+      "fields": [
+        {"name": "vendor_name", "type": "string", "aliases": ["business associate", "vendor", "vendor name"]},
+        {"name": "effective_date", "type": "date", "aliases": ["effective date", "effective"]},
+        {"name": "signed_by", "type": "string", "aliases": ["signed by", "signature", "authorized signatory"]}
+      ],
+      "required_fields": ["vendor_name", "effective_date", "signed_by"]
+    },
+    {
+      "doc_type": "intake_email",
+      "description": "Cover email from the vendor contact (optional, used for cross-checks).",
+      "mandatory": false,
+      "aliases": ["email", "cover note"],
+      "fields": [
+        {"name": "contact_email", "type": "email", "aliases": ["from"]},
+        {"name": "vendor_name", "type": "string", "aliases": ["company", "vendor"]},
+        {"name": "stated_coverage", "type": "money", "aliases": ["coverage", "insurance coverage", "our coverage"]}
+      ],
+      "required_fields": ["contact_email"]
+    }
+  ],
+  "expiry_rules": [
+    {
+      "rule_id": "CVI-EXP-001",
+      "doc_type": "business_license",
+      "field": "expiry_date",
+      "min_days_valid": 0,
+      "warn_within_days": 60,
+      "severity": "HARD"
+    },
+    {
+      "rule_id": "CVI-EXP-002",
+      "doc_type": "insurance_certificate",
+      "field": "expiry_date",
+      "min_days_valid": 30,
+      "warn_within_days": 90,
+      "severity": "HARD"
+    }
+  ],
+  "cross_document_rules": [
+    {
+      "rule_id": "CVI-X-001",
+      "description": "License holder must match the W-9 legal name.",
+      "left": {"doc_type": "business_license", "field": "vendor_name"},
+      "right": {"doc_type": "w9", "field": "legal_name"},
+      "comparator": "equals_normalized",
+      "severity": "WARNING"
+    },
+    {
+      "rule_id": "CVI-X-002",
+      "description": "Named insured must match the W-9 legal name.",
+      "left": {"doc_type": "insurance_certificate", "field": "insured_name"},
+      "right": {"doc_type": "w9", "field": "legal_name"},
+      "comparator": "equals_normalized",
+      "severity": "WARNING"
+    },
+    {
+      "rule_id": "CVI-X-003",
+      "description": "BAA must be signed by the same legal entity as the W-9.",
+      "left": {"doc_type": "hipaa_baa", "field": "vendor_name"},
+      "right": {"doc_type": "w9", "field": "legal_name"},
+      "comparator": "equals_normalized",
+      "severity": "WARNING"
+    },
+    {
+      "rule_id": "CVI-X-004",
+      "description": "Coverage stated in the cover email must match the certificate (within 1%).",
+      "left": {"doc_type": "intake_email", "field": "stated_coverage"},
+      "right": {"doc_type": "insurance_certificate", "field": "coverage_amount"},
+      "comparator": "amount_within_pct",
+      "tolerance": 1.0,
+      "severity": "WARNING"
+    }
+  ],
+  "threshold_rules": [
+    {
+      "rule_id": "CVI-T-001",
+      "description": "Liability coverage per occurrence must be at least USD 1,000,000.",
+      "target": {"doc_type": "insurance_certificate", "field": "coverage_amount"},
+      "op": ">=",
+      "value": 1000000,
+      "severity": "HARD"
+    }
+  ]
+}
