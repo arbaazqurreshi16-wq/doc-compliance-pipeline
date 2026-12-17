@@ -108,3 +108,11 @@ def ingest_case(case_dir: str | Path) -> tuple[CaseManifest, list[RawDocument]]:
             )
         )
     return manifest, docs
+
+
+FIXTURES_DIR = Path(__file__).resolve().parent / "fixtures"
+
+
+def discover_cases(root: str | Path = FIXTURES_DIR) -> list[Path]:
+    """Every folder under ``root`` that contains a case.json manifest, sorted for stable output."""
+    return sorted(p.parent for p in Path(root).rglob(MANIFEST))

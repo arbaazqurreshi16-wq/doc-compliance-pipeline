@@ -29,3 +29,7 @@ packages = ["compliance_pipeline"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"
+filterwarnings = [
+    # Newer Starlette nudges TestClient users toward httpx2; httpx is the project's chosen client.
+    "ignore:Using `httpx` with `starlette.testclient` is deprecated",
+]

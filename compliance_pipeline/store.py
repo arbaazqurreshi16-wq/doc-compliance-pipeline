@@ -52,7 +52,11 @@ class CaseNotFound(KeyError):
 
 
 class InvalidReviewTransition(ValueError):
-    pass
+    """The requested review is not allowed from the case's current review_status."""
+
+
+class ReviewValidationError(InvalidReviewTransition):
+    """The review request itself is malformed (blank note, non-human status)."""
 
 
 class StoredCase(BaseModel):
@@ -196,10 +200,10 @@ class ComplianceStore:
                             reviewer: str = "human") -> StoredCase:
         new = ReviewStatus(status)
         if new not in HUMAN_STATUSES:
-            raise InvalidReviewTransition(f"human review must be one of {sorted(s.value for s in HUMAN_STATUSES)}")
+            raise ReviewValidationError(f"human review must be one of {sorted(s.value for s in HUMAN_STATUSES)}")
         note = (note or "").strip()
         if not note:
-            raise InvalidReviewTransition("a reviewer note is required for the audit trail")
+            raise ReviewValidationError("a reviewer note is required for the audit trail")
         with self._tx() as c:
             row = c.execute("SELECT review_status FROM cases WHERE case_id = ?", (case_id,)).fetchone()
             if row is None:
@@ -238,8 +242,12 @@ class ComplianceStore:
         return self._row_to_case(row)
 
     def list_cases(self, decision: AuditDecision | str | None = None,
-                   review_status: ReviewStatus | str | None = None) -> list[StoredCase]:
+                   review_status: ReviewStatus | str | None = None,
+                   profile: str | None = None) -> list[StoredCase]:
         sql, params = "SELECT * FROM cases WHERE 1=1", []
+        if profile is not None:
+            sql += " AND profile = ?"
+            params.append(profile)
         if decision is not None:
             sql += " AND decision = ?"
             params.append(AuditDecision(decision).value)

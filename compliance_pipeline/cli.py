@@ -5,6 +5,8 @@
     uv run compliance-pipeline evaluate compliance_pipeline/fixtures/relocation_audit/clean_a --db compliance_audit.db
     uv run compliance-pipeline cases --db compliance_audit.db --decision NEEDS_REVIEW
     uv run compliance-pipeline review REL-004 HUMAN_APPROVED "Name variant confirmed by HR" --db compliance_audit.db
+    uv run compliance-pipeline eval --output eval_report.md
+    uv run compliance-pipeline serve --port 8020 --db compliance_audit.db
 """
 
 from __future__ import annotations
@@ -41,6 +43,15 @@ def main(argv: list[str] | None = None) -> int:
     rv.add_argument("note")
     rv.add_argument("--reviewer", default="human")
     rv.add_argument("--db", type=Path, default=Path("compliance_audit.db"))
+    evp = sub.add_parser("eval", help="benchmark all labelled fixture cases and write a Markdown report")
+    evp.add_argument("--fixtures", type=Path, help="root folder of case folders (default: bundled fixtures)")
+    evp.add_argument("-o", "--output", type=Path, default=Path("eval_report.md"))
+    evp.add_argument("--min-accuracy", type=float, default=None,
+                     help="exit with status 1 if accuracy is below this fraction (for CI)")
+    sv = sub.add_parser("serve", help="run the FastAPI service")
+    sv.add_argument("--host", default="127.0.0.1")
+    sv.add_argument("--port", type=int, default=8020)
+    sv.add_argument("--db", type=Path, default=Path("compliance_audit.db"))
     args = parser.parse_args(argv)
 
     if args.cmd == "profiles":
@@ -69,6 +80,24 @@ def main(argv: list[str] | None = None) -> int:
         with ComplianceStore(args.db) as store:
             for c in store.list_cases(decision=args.decision, review_status=args.review_status):
                 print(f"{c.case_id}\t{c.profile}\t{c.decision.value}\t{c.review_status.value}\t{c.reviewer_note or ''}")
+        return 0
+    if args.cmd == "eval":
+        from compliance_pipeline.eval import print_summary, run_eval, write_report
+        from compliance_pipeline.ingest import FIXTURES_DIR
+
+        result = run_eval(args.fixtures or FIXTURES_DIR)
+        print_summary(result)
+        print(f"wrote {write_report(result, args.output)}")
+        if args.min_accuracy is not None and result.metrics.accuracy < args.min_accuracy:
+            print(f"accuracy {result.metrics.accuracy:.3f} < required {args.min_accuracy:.3f}", file=sys.stderr)
+            return 1
+        return 0
+    if args.cmd == "serve":
+        import uvicorn
+
+        from compliance_pipeline.api import create_app
+
+        uvicorn.run(create_app(db_path=args.db), host=args.host, port=args.port)
         return 0
     if args.cmd == "review":
         with ComplianceStore(args.db) as store:
