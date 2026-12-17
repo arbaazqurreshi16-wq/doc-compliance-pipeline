@@ -2,6 +2,9 @@
 
     uv run compliance-pipeline profiles
     uv run compliance-pipeline extract compliance_pipeline/fixtures/relocation_audit/clean_a
+    uv run compliance-pipeline evaluate compliance_pipeline/fixtures/relocation_audit/clean_a --db compliance_audit.db
+    uv run compliance-pipeline cases --db compliance_audit.db --decision NEEDS_REVIEW
+    uv run compliance-pipeline review REL-004 HUMAN_APPROVED "Name variant confirmed by HR" --db compliance_audit.db
 """
 
 from __future__ import annotations
@@ -23,6 +26,21 @@ def main(argv: list[str] | None = None) -> int:
     ex.add_argument("case_dir", type=Path)
     ex.add_argument("--extractor", default="offline")
     ex.add_argument("-o", "--output", type=Path, help="write JSON to this file (UTF-8) instead of stdout")
+    ev = sub.add_parser("evaluate", help="run extraction + rules and print the AuditReport as JSON")
+    ev.add_argument("case_dir", type=Path)
+    ev.add_argument("--extractor", default="offline")
+    ev.add_argument("--db", type=Path, help="also save to this SQLite audit database")
+    ev.add_argument("-o", "--output", type=Path, help="write report JSON to this file (UTF-8)")
+    ls = sub.add_parser("cases", help="list stored cases")
+    ls.add_argument("--db", type=Path, default=Path("compliance_audit.db"))
+    ls.add_argument("--decision")
+    ls.add_argument("--review-status")
+    rv = sub.add_parser("review", help="record a human review decision")
+    rv.add_argument("case_id")
+    rv.add_argument("status", choices=["HUMAN_APPROVED", "HUMAN_REJECTED"])
+    rv.add_argument("note")
+    rv.add_argument("--reviewer", default="human")
+    rv.add_argument("--db", type=Path, default=Path("compliance_audit.db"))
     args = parser.parse_args(argv)
 
     if args.cmd == "profiles":
@@ -30,7 +48,33 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     from compliance_pipeline.extractor import get_extractor
-    from compliance_pipeline.pipeline import build_case_bundle
+    from compliance_pipeline.pipeline import build_case_bundle, run_case
+    from compliance_pipeline.store import ComplianceStore
+
+    if args.cmd == "evaluate":
+        store = ComplianceStore(args.db) if args.db else None
+        try:
+            _, report = run_case(args.case_dir, extractor=get_extractor(args.extractor), store=store)
+        finally:
+            if store:
+                store.close()
+        payload = report.model_dump_json(indent=2)
+        if args.output:
+            write_text(args.output, payload + "\n")
+        else:
+            print(payload)
+        print(f"{report.case_id}: {report.decision.value}", file=sys.stderr)
+        return 0
+    if args.cmd == "cases":
+        with ComplianceStore(args.db) as store:
+            for c in store.list_cases(decision=args.decision, review_status=args.review_status):
+                print(f"{c.case_id}\t{c.profile}\t{c.decision.value}\t{c.review_status.value}\t{c.reviewer_note or ''}")
+        return 0
+    if args.cmd == "review":
+        with ComplianceStore(args.db) as store:
+            c = store.submit_human_review(args.case_id, args.status, args.note, reviewer=args.reviewer)
+        print(f"{c.case_id}: {c.review_status.value}")
+        return 0
 
     bundle = build_case_bundle(args.case_dir, extractor=get_extractor(args.extractor))
     payload = bundle.model_dump_json(indent=2)

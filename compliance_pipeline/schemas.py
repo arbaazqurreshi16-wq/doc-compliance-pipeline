@@ -147,15 +147,26 @@ class Evidence(_Strict):
 
 class RuleResult(_Strict):
     rule_id: str = Field(min_length=1)
+    check: Literal["completeness", "required_field", "expiry", "cross_document", "threshold", "confidence", "other"] = "other"
     severity: Severity
     status: RuleStatus
     message: str = Field(min_length=1)
     evidence: list[Evidence] = Field(default_factory=list)
 
+    @property
+    def is_hard_failure(self) -> bool:
+        return self.status is RuleStatus.FAIL and self.severity is Severity.HARD
+
+    @property
+    def is_warning(self) -> bool:
+        return self.status is RuleStatus.FAIL and self.severity is Severity.WARNING
+
 
 class AuditReport(_Strict):
     case_id: str
     profile_id: str
+    profile_version: str = ""
+    as_of: date | None = None
     decision: AuditDecision
     rule_results: list[RuleResult]
     reasons: list[str] = Field(default_factory=list)
@@ -209,8 +220,10 @@ class CrossDocumentRule(_Strict):
     description: str = ""
     left: FieldRef
     right: FieldRef
-    comparator: Literal["equals", "equals_normalized", "date_within_days", "amount_within_pct"]
-    tolerance: float = Field(default=0.0, ge=0)
+    comparator: Literal["equals", "equals_normalized", "date_within_days", "amount_within_pct", "amount_within_abs"]
+    tolerance: float = Field(
+        default=0.0, ge=0, description="days for dates, percent for amount_within_pct, currency units for amount_within_abs"
+    )
     severity: Severity = Severity.WARNING
 
 
